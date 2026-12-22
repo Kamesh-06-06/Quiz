@@ -5,6 +5,16 @@ function generateCodeString() {
   return `EXM-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 }
 
+function toMysqlDatetime(value) {
+  if (!value) return null;
+  const str = String(value).trim();
+  if (!str) return null;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(str)) {
+    return `${str.replace('T', ' ')}:00`;
+  }
+  return str.replace('T', ' ').slice(0, 19);
+}
+
 exports.listRooms = async (req, res) => {
   try {
     const [rooms] = await db.query(
@@ -72,9 +82,10 @@ exports.createRoom = async (req, res) => {
       return res.status(404).json({ message: 'Selected examination does not exist.' });
     }
 
+    const normalizedExpiry = toMysqlDatetime(expires_at);
     const [roomRes] = await connection.query(
       'INSERT INTO exam_rooms (exam_id, name, max_capacity, is_active, expires_at) VALUES (?, ?, ?, ?, ?)',
-      [Number(exam_id), name.trim(), capacity, is_active ? 1 : 0, expires_at || null]
+      [Number(exam_id), name.trim(), capacity, is_active ? 1 : 0, normalizedExpiry]
     );
     const roomId = roomRes.insertId;
 
@@ -83,7 +94,7 @@ exports.createRoom = async (req, res) => {
       const code = (custom_code || '').trim().toUpperCase() || generateCodeString();
       await connection.query(
         'INSERT INTO room_codes (room_id, code, is_active, expires_at) VALUES (?, ?, ?, ?)',
-        [roomId, code, 1, expires_at || null]
+        [roomId, code, 1, normalizedExpiry]
       );
       createdCode = code;
     }

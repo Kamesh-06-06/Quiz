@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { Award } from 'lucide-react';
 import api from '../services/api';
 
 const Leaderboard = () => {
   const [board, setBoard] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     const fetchLeaderboard = async () => {
@@ -11,7 +13,7 @@ const Leaderboard = () => {
         const { data } = await api.get('/leaderboard');
         setBoard(data);
       } catch (err) {
-        console.error('Failed to fetch leaderboard');
+        setError(err.response?.data?.message || 'Unable to load leaderboard.');
       } finally {
         setLoading(false);
       }
@@ -20,38 +22,57 @@ const Leaderboard = () => {
   }, []);
 
   return (
-    <div className="max-w-4xl mx-auto py-10 w-full">
-      <h2 className="text-3xl font-bold mb-8 text-center text-blue-800">🏆 Top 10 Leaderboard</h2>
-      
-      <div className="bg-white rounded-lg shadow-md overflow-hidden">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="bg-blue-600 text-white">
-              <th className="p-4">Rank</th>
-              <th className="p-4">Student Name</th>
-              <th className="p-4">Institution</th>
-              <th className="p-4">Score</th>
-              <th className="p-4">Time Taken</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan="5" className="p-4 text-center">Loading...</td></tr>
-            ) : board.length === 0 ? (
-              <tr><td colSpan="5" className="p-4 text-center">No records found.</td></tr>
-            ) : (
-              board.map((row, idx) => (
-                <tr key={idx} className="border-b hover:bg-blue-50 transition">
-                  <td className="p-4 font-bold text-gray-700">#{idx + 1}</td>
-                  <td className="p-4 font-semibold">{row.name}</td>
-                  <td className="p-4 text-gray-600">{row.institution}</td>
-                  <td className="p-4 font-bold text-blue-600">{row.score}</td>
-                  <td className="p-4 font-mono text-gray-500">{row.time_taken}</td>
+    <div className="mx-auto w-full max-w-4xl py-8">
+      <div className="mb-6 flex items-center justify-center gap-2.5 text-center">
+        <Award className="h-7 w-7 text-cyan-400" aria-hidden="true" />
+        <h1 className="text-2xl font-bold text-slate-50 sm:text-3xl">Top 10 Leaderboard</h1>
+      </div>
+
+      {error && (
+        <div role="alert" className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-center text-sm text-red-300">
+          {error}
+        </div>
+      )}
+
+      <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#111629] shadow-xl">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-white/10 bg-[#19213A]/70 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <th className="px-4 py-3.5">Rank</th>
+                <th className="px-4 py-3.5">Student Name</th>
+                <th className="px-4 py-3.5">Institution</th>
+                <th className="px-4 py-3.5">Score</th>
+                <th className="px-4 py-3.5">Time Taken</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/5">
+              {loading ? (
+                <tr>
+                  <td colSpan="5" className="px-4 py-8 text-center text-slate-400">
+                    Loading leaderboard…
+                  </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : board.length === 0 ? (
+                <tr>
+                  <td colSpan="5" className="px-4 py-8 text-center text-slate-400">
+                    No records found yet.
+                  </td>
+                </tr>
+              ) : (
+                board.map((row, idx) => (
+                  <tr key={idx} className="transition hover:bg-white/[0.03]">
+                    <td className="px-4 py-3.5 font-bold text-violet-300 tabular-nums">#{idx + 1}</td>
+                    <td className="px-4 py-3.5 font-semibold text-slate-100">{row.name}</td>
+                    <td className="px-4 py-3.5 text-slate-400">{row.institution || '—'}</td>
+                    <td className="px-4 py-3.5 font-bold text-cyan-300 tabular-nums">{row.score}</td>
+                    <td className="px-4 py-3.5 font-mono text-slate-400 tabular-nums">{row.time_taken}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

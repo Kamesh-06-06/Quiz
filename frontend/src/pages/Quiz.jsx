@@ -1,10 +1,13 @@
-import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, Send } from 'lucide-react';
 import api from '../services/api';
 import Timer from '../components/Timer';
 import QuestionCard from '../components/QuestionCard';
 
 const Quiz = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [quiz, setQuiz] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -12,27 +15,38 @@ const Quiz = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const startTime = useRef(Date.now());
-  const navigate = useNavigate();
 
   useEffect(() => {
     const fetchQuiz = async () => {
       try {
-        const attemptRes = await api.get('/quiz/quizzes/1/attempt');
+        let targetId = location.state?.quizId;
+        if (!targetId) {
+          const { data: quizzes } = await api.get('/quiz/quizzes');
+          if (!Array.isArray(quizzes) || quizzes.length === 0) {
+            setError('No quizzes are available right now.');
+            return;
+          }
+          targetId = quizzes[0].id;
+        }
+
+        const attemptRes = await api.get(`/quiz/quizzes/${targetId}/attempt`);
         if (attemptRes.data.hasAttempted) {
           setError('You have already submitted this quiz.');
           return;
         }
 
-        const { data: qData } = await api.get('/quiz/quizzes/1'); // Fetching first quiz for demo
+        const [{ data: qData }, { data: qsData }] = await Promise.all([
+          api.get(`/quiz/quizzes/${targetId}`),
+          api.get(`/quiz/quizzes/${targetId}/questions`),
+        ]);
         setQuiz(qData);
-        const { data } = await api.get('/quiz/quizzes/1/questions');
-        setQuestions(data);
+        setQuestions(qsData);
       } catch (err) {
-        setError('Failed to load quiz');
+        setError(err.response?.data?.message || 'Failed to load quiz. Please verify database connectivity.');
       }
     };
     fetchQuiz();
-  }, []);
+  }, [location.state]);
 
   const handleSelect = (option) => {
     setAnswers({ ...answers, [questions[currentIndex].id]: option });
@@ -46,17 +60,17 @@ const Quiz = () => {
   };
 
   const handleSubmit = async () => {
-    if (isSubmitting) return;
+    if (isSubmitting || !quiz) return;
     setIsSubmitting(true);
     try {
-      const user = JSON.parse(localStorage.getItem('user'));
+      const user = JSON.parse(localStorage.getItem('user') || '{}');
       const timeTaken = calculateTimeTaken();
-      
+
       const payload = {
         studentId: user.id,
         quizId: quiz.id,
         answers,
-        timeTaken
+        timeTaken,
       };
 
       const { data } = await api.post('/quiz/submit', payload);
@@ -67,53 +81,80 @@ const Quiz = () => {
     }
   };
 
-  if (error) return <div className="text-red-500 text-center mt-10 p-4 bg-red-100 rounded">{error}</div>;
-  if (!quiz || questions.length === 0) return <div className="text-center mt-10">Loading...</div>;
+  if (error) {
+    return (
+      <div className="mx-auto mt-10 max-w-lg rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-center">
+        <p className="text-sm text-red-200">{error}</p>
+        <button
+          type="button"
+          onClick={() => navigate('/')}
+          className="mt-4 rounded-xl bg-[#19213A] px-4 py-2 text-xs font-medium text-slate-200 hover:bg-white/10"
+        >
+          Back to Home
+        </button>
+      </div>
+    );
+  }
+
+  if (!quiz || questions.length === 0) {
+    return <div className="py-16 text-center text-sm text-slate-400">Loading quiz…</div>;
+  }
 
   return (
-    <div className="max-w-4xl mx-auto w-full py-6">
-      <div className="flex justify-between items-center mb-6 bg-white p-4 rounded shadow-sm">
-        <h2 className="text-xl font-bold">{quiz.title}</h2>
-        <div className="flex items-center space-x-4">
-          <span className="font-semibold text-gray-600">Question {currentIndex + 1} of {questions.length}</span>
+    <div className="mx-auto w-full max-w-4xl space-y-6 py-6">
+      <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-[#111629] p-4 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-lg font-bold text-slate-50 sm:text-xl">{quiz.title}</h1>
+        <div className="flex items-center justify-between gap-4 sm:justify-end">
+          <span className="text-xs font-semibold text-slate-400 tabular-nums sm:text-sm">
+            Question {currentIndex + 1} of {questions.length}
+          </span>
           <Timer initialMinutes={quiz.duration} onTimeUp={handleSubmit} />
         </div>
       </div>
 
-      <div className="w-full bg-gray-200 rounded-full h-2.5 mb-6">
-        <div className="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }}></div>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-[#19213A]">
+        <div
+          className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all duration-300"
+          style={{ width: `${((currentIndex + 1) / questions.length) * 100}%` }}
+        />
       </div>
 
-      <QuestionCard 
-        question={questions[currentIndex]} 
-        index={currentIndex} 
-        selectedOption={answers[questions[currentIndex].id]} 
-        onSelect={handleSelect} 
+      <QuestionCard
+        question={questions[currentIndex]}
+        index={currentIndex}
+        selectedOption={answers[questions[currentIndex].id]}
+        onSelect={handleSelect}
       />
 
-      <div className="flex justify-between mt-6">
-        <button 
-          disabled={currentIndex === 0} 
-          onClick={() => setCurrentIndex(c => c - 1)}
-          className="px-6 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 disabled:opacity-50 transition"
+      <div className="flex items-center justify-between pt-2">
+        <button
+          type="button"
+          disabled={currentIndex === 0}
+          onClick={() => setCurrentIndex((c) => c - 1)}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-[#111629] px-5 py-2.5 text-sm font-medium text-slate-200 transition hover:border-violet-500/40 disabled:opacity-40"
         >
-          Previous
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          <span>Previous</span>
         </button>
 
         {currentIndex === questions.length - 1 ? (
-          <button 
-            onClick={handleSubmit} 
+          <button
+            type="button"
+            onClick={handleSubmit}
             disabled={isSubmitting}
-            className="px-8 py-2 bg-green-600 text-white rounded font-bold hover:bg-green-700 disabled:opacity-50 transition shadow"
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
           >
-            {isSubmitting ? 'Submitting...' : 'Submit Quiz'}
+            <Send className="h-4 w-4" aria-hidden="true" />
+            <span>{isSubmitting ? 'Submitting…' : 'Submit Quiz'}</span>
           </button>
         ) : (
-          <button 
-            onClick={() => setCurrentIndex(c => c + 1)}
-            className="px-6 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition shadow"
+          <button
+            type="button"
+            onClick={() => setCurrentIndex((c) => c + 1)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-violet-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500"
           >
-            Next
+            <span>Next</span>
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
       </div>

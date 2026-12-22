@@ -1,5 +1,15 @@
 const db = require('../config/db');
 
+function toMysqlDatetime(value) {
+  if (!value) return null;
+  const str = String(value).trim();
+  if (!str) return null;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(str)) {
+    return `${str.replace('T', ' ')}:00`;
+  }
+  return str.replace('T', ' ').slice(0, 19);
+}
+
 exports.listExams = async (req, res) => {
   try {
     const [rows] = await db.query(
@@ -56,8 +66,8 @@ exports.createExam = async (req, res) => {
         description || null,
         instructions || null,
         exam_date || null,
-        start_time || null,
-        end_time || null,
+        toMysqlDatetime(start_time),
+        toMysqlDatetime(end_time),
         duration,
         passing,
         negative_marking_enabled ? 1 : 0,
@@ -109,8 +119,8 @@ exports.updateExam = async (req, res) => {
         description || null,
         instructions || null,
         exam_date || null,
-        start_time || null,
-        end_time || null,
+        toMysqlDatetime(start_time),
+        toMysqlDatetime(end_time),
         Number(duration_minutes) || 30,
         Number(passing_percentage) ?? 40,
         negative_marking_enabled ? 1 : 0,

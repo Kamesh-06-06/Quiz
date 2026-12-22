@@ -1,21 +1,31 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AlertCircle, Award, CheckCircle2, PlayCircle } from 'lucide-react';
 import api from '../services/api';
 
 const Instructions = () => {
   const navigate = useNavigate();
   const [hasAttempted, setHasAttempted] = useState(false);
+  const [quizId, setQuizId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     const checkAttempt = async () => {
       try {
-        const { data } = await api.get('/quiz/quizzes/1/attempt');
+        const { data: quizzes } = await api.get('/quiz/quizzes');
+        if (!Array.isArray(quizzes) || quizzes.length === 0) {
+          setError('No quizzes are currently available.');
+          return;
+        }
+        const firstId = quizzes[0].id;
+        setQuizId(firstId);
+        const { data } = await api.get(`/quiz/quizzes/${firstId}/attempt`);
         if (data.hasAttempted) {
           setHasAttempted(true);
         }
       } catch (err) {
-        console.error('Failed to check attempt status');
+        setError(err.response?.data?.message || 'Failed to check quiz status.');
       } finally {
         setLoading(false);
       }
@@ -24,31 +34,58 @@ const Instructions = () => {
   }, []);
 
   return (
-    <div className="max-w-3xl mx-auto py-10">
-      <div className="bg-white p-8 rounded-lg shadow-md">
-        <h2 className="text-3xl font-bold mb-6 border-b pb-4 text-blue-800">Quiz Instructions</h2>
-        <ul className="list-disc pl-5 space-y-3 text-lg mb-8 text-gray-700">
-          <li>The quiz consists of multiple-choice questions.</li>
-          <li>You will have a specific time limit to complete the quiz.</li>
-          <li>Once the timer reaches zero, the quiz will be automatically submitted.</li>
-          <li>Do not refresh the page or you might lose your progress.</li>
-          <li>Each question carries equal marks. There is no negative marking.</li>
-          <li>Make sure to click "Submit Quiz" when you are done.</li>
-          <li className="font-bold text-red-600">You can only submit this quiz once.</li>
+    <div className="mx-auto w-full max-w-3xl py-8">
+      <div className="rounded-2xl border border-white/10 bg-[#111629] p-6 shadow-2xl sm:p-8">
+        <h1 className="border-b border-white/10 pb-4 text-2xl font-bold text-slate-50 sm:text-3xl">
+          Quiz Instructions
+        </h1>
+
+        <ul className="mt-6 space-y-3 text-sm leading-relaxed text-slate-300 sm:text-base">
+          <li className="flex items-start gap-2.5">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-violet-400" aria-hidden="true" />
+            <span>The quiz consists of multiple-choice questions.</span>
+          </li>
+          <li className="flex items-start gap-2.5">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-violet-400" aria-hidden="true" />
+            <span>You will have a fixed time limit; when the timer reaches zero, it auto-submits.</span>
+          </li>
+          <li className="flex items-start gap-2.5">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-violet-400" aria-hidden="true" />
+            <span>Do not refresh the page during the quiz to avoid losing unsaved selections.</span>
+          </li>
+          <li className="flex items-start gap-2.5">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+            <span className="font-medium text-amber-200">You can only submit this quiz once.</span>
+          </li>
         </ul>
-        <div className="flex justify-center flex-col items-center">
+
+        <div className="mt-8 flex flex-col items-center justify-center gap-3">
           {loading ? (
-            <p className="text-gray-500">Checking your status...</p>
+            <p className="text-sm text-slate-400">Checking your quiz status…</p>
+          ) : error ? (
+            <p className="text-sm text-red-300">{error}</p>
           ) : hasAttempted ? (
             <div className="text-center">
-              <p className="text-red-600 font-bold mb-4 text-xl">You have already completed this quiz!</p>
-              <button onClick={() => navigate('/leaderboard')} className="bg-blue-600 text-white px-8 py-3 rounded text-lg font-bold hover:bg-blue-700 transition shadow-md">
-                View Leaderboard
+              <p className="mb-4 text-base font-semibold text-amber-300">
+                You have already completed this quiz.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('/leaderboard')}
+                className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-violet-500"
+              >
+                <Award className="h-4 w-4" aria-hidden="true" />
+                <span>View Leaderboard</span>
               </button>
             </div>
           ) : (
-            <button onClick={() => navigate('/quiz')} className="bg-green-600 text-white px-8 py-3 rounded text-lg font-bold hover:bg-green-700 transition shadow-md">
-              I Understand, Start Quiz
+            <button
+              type="button"
+              onClick={() => navigate('/quiz', { state: { quizId } })}
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-emerald-500"
+            >
+              <PlayCircle className="h-4 w-4" aria-hidden="true" />
+              <span>I Understand, Start Quiz</span>
             </button>
           )}
         </div>
