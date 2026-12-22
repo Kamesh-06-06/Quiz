@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
+const { ensureSchema } = require('./config/ensureSchema');
 
 const authRoutes = require('./routes/auth');
 const examAuthRoutes = require('./routes/examAuth');
@@ -41,6 +42,21 @@ app.use(cors({
 app.options('*', cors());
 app.use(express.json());
 
+// Health check
+app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+
+// Ensure database tables/columns are initialized once per cold start
+app.use('/api', async (req, res, next) => {
+  if (process.env.SKIP_SCHEMA_SYNC === '1') return next();
+  try {
+    await ensureSchema();
+    return next();
+  } catch (err) {
+    console.error('Schema sync error:', err.message);
+    return res.status(500).json({ message: 'Database connection or schema initialization failed.' });
+  }
+});
+
 app.use('/api/students', authRoutes);
 app.use('/api/auth', examAuthRoutes);
 app.use('/api/exams', examRoutes);
@@ -53,9 +69,6 @@ app.use('/api/anti-cheat', antiCheatRoutes);
 app.use('/api/quiz', quizRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
-
-// Health check
-app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
 // Global error fallback
 app.use((err, req, res, next) => {

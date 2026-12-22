@@ -2,6 +2,7 @@ const assert = require('assert');
 const jwt = require('jsonwebtoken');
 const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
+process.env.SKIP_SCHEMA_SYNC = '1';
 
 const app = require('../server');
 
