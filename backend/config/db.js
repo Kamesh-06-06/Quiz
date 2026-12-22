@@ -13,7 +13,8 @@ const pool = mysql.createPool({
   ...(useSsl
     ? {
         ssl: {
-          rejectUnauthorized: false,
+          minVersion: 'TLSv1.2',
+          rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true',
         },
       }
     : {}),
