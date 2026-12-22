@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { KeyRound, Lock, Mail, Shield, User } from 'lucide-react';
+import { Lock, Mail, Shield, User } from 'lucide-react';
 import api from '../services/api';
 
 const AdminLogin = () => {
@@ -13,7 +13,6 @@ const AdminLogin = () => {
     username: '',
     email: '',
     password: '',
-    inviteCode: '',
   });
 
   const [loading, setLoading] = useState(false);
@@ -72,7 +71,7 @@ const AdminLogin = () => {
           <p className="mt-1 text-sm text-slate-400">
             {mode === 'login'
               ? 'Sign in with your administrator email or username.'
-              : 'Create an administrator account (first-time setup or with invite code).'}
+              : 'Create a new administrator account.'}
           </p>
         </div>
 
@@ -241,23 +240,6 @@ const AdminLogin = () => {
                 placeholder="Create a password…"
                 className="h-11 w-full rounded-xl border border-white/10 bg-[#090B16] px-3 text-sm text-slate-100"
               />
-            </div>
-
-            <div>
-              <label htmlFor="adm-reg-invite" className="mb-1 block text-xs font-medium text-slate-300">
-                Invite Code (not needed if creating first admin)
-              </label>
-              <div className="relative">
-                <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  id="adm-reg-invite"
-                  type="text"
-                  value={regForm.inviteCode}
-                  onChange={(e) => setRegForm({ ...regForm, inviteCode: e.target.value })}
-                  placeholder="Optional invite code…"
-                  className="h-11 w-full rounded-xl border border-white/10 bg-[#090B16] pl-10 pr-3 text-sm text-slate-100"
-                />
-              </div>
             </div>
 
             <button

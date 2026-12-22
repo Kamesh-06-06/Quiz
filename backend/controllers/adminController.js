@@ -294,23 +294,12 @@ exports.registerAdmin = async (req, res) => {
     const username = (req.body.username || '').trim();
     const email = (req.body.email || '').trim().toLowerCase() || null;
     const password = req.body.password || '';
-    const inviteCode = (req.body.inviteCode || '').trim();
 
     if (!username && !email) {
       return res.status(400).json({ message: 'Username or email is required.' });
     }
     if (!password || password.length < 6) {
       return res.status(400).json({ message: 'Password must be at least 6 characters.' });
-    }
-
-    const [[countRow]] = await db.query('SELECT COUNT(*) AS total FROM admins');
-    const isFirstAdmin = (countRow?.total || 0) === 0;
-    const configuredCode = process.env.ADMIN_INVITE_CODE || '';
-
-    if (!isFirstAdmin && (!configuredCode || inviteCode !== configuredCode)) {
-      return res.status(403).json({
-        message: 'Admin registration requires a valid invite code or an existing admin to create your account in Settings.',
-      });
     }
 
     const finalUsername = username || email;
