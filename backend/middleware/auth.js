@@ -11,19 +11,22 @@ const verifyToken = (req, res, next) => {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     req.user = decoded;
-    next();
+    return next();
   } catch (error) {
-    res.status(401).json({ message: 'Token is invalid or expired.' });
+    return res.status(401).json({ message: 'Token is invalid or expired.' });
   }
 };
 
-const verifyAdmin = (req, res, next) => {
+const requireRole = (...roles) => (req, res, next) => {
   verifyToken(req, res, () => {
-    if (req.user.role !== 'admin') {
-      return res.status(403).json({ message: 'Admin access required.' });
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({ message: 'Insufficient permissions for this resource.' });
     }
-    next();
+    return next();
   });
 };
 
-module.exports = { verifyToken, verifyAdmin };
+const verifyAdmin = requireRole('admin');
+const verifyExamUser = requireRole('exam_user', 'student');
+
+module.exports = { verifyToken, requireRole, verifyAdmin, verifyExamUser };

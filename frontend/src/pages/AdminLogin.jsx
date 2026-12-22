@@ -1,46 +1,111 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Lock, Mail, Shield } from 'lucide-react';
 import api from '../services/api';
 
 const AdminLogin = () => {
-  const [username, setUsername] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError('');
+    setLoading(true);
     try {
-      const { data } = await api.post('/admin/login', { username, password });
+      const { data } = await api.post('/admin/login', {
+        identifier: identifier.trim(),
+        password,
+      });
       localStorage.setItem('token', data.token);
       localStorage.setItem('role', 'admin');
+      if (data.admin) {
+        localStorage.setItem('user', JSON.stringify(data.admin));
+      }
       navigate('/admin/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed');
+      setError(err.response?.data?.message || 'Invalid credentials.');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="flex justify-center items-center flex-grow py-10">
-      <form onSubmit={handleSubmit} className="bg-white p-8 rounded-lg shadow-md w-full max-w-sm border-t-4 border-gray-800">
-        <h2 className="text-2xl font-bold mb-6 text-center text-gray-800">Admin Login</h2>
-        {error && <div className="bg-red-100 text-red-600 p-3 mb-4 rounded">{error}</div>}
-        <input
-          type="text"
-          placeholder="Username"
-          required
-          className="w-full mb-4 p-3 border rounded"
-          onChange={e => setUsername(e.target.value)}
-        />
-        <input
-          type="password"
-          placeholder="Password"
-          required
-          className="w-full mb-6 p-3 border rounded"
-          onChange={e => setPassword(e.target.value)}
-        />
-        <button type="submit" className="w-full bg-gray-800 text-white p-3 rounded font-bold hover:bg-gray-900 transition">Login</button>
-      </form>
+    <div className="flex flex-grow items-center justify-center px-4 py-12">
+      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#111629] p-6 shadow-2xl sm:p-8">
+        <div className="mb-6 text-center">
+          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/15 text-indigo-400">
+            <Shield className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h1 className="text-2xl font-bold text-slate-50">Admin Portal</h1>
+          <p className="mt-1 text-sm text-slate-400">
+            Sign in with your administrator email or username.
+          </p>
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            aria-live="polite"
+            className="mb-5 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
+          >
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label htmlFor="admin-identifier" className="mb-1.5 block text-xs font-medium text-slate-300">
+              Email or Username
+            </label>
+            <div className="relative">
+              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                id="admin-identifier"
+                name="identifier"
+                type="text"
+                required
+                autoComplete="username"
+                spellCheck={false}
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="admin@example.com or admin…"
+                className="h-11 w-full rounded-xl border border-white/10 bg-[#090B16] pl-10 pr-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-violet-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="admin-password" className="mb-1.5 block text-xs font-medium text-slate-300">
+              Password
+            </label>
+            <div className="relative">
+              <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                id="admin-password"
+                name="password"
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password…"
+                className="h-11 w-full rounded-xl border border-white/10 bg-[#090B16] pl-10 pr-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-violet-500"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="mt-2 flex h-11 w-full items-center justify-center rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:opacity-60"
+          >
+            {loading ? 'Signing In…' : 'Sign In to Admin Console'}
+          </button>
+        </form>
+      </div>
     </div>
   );
 };

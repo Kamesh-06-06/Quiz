@@ -2,11 +2,16 @@ const express = require('express');
 const router = express.Router();
 const adminController = require('../controllers/adminController');
 const { verifyAdmin } = require('../middleware/auth');
+const { authLimiter } = require('../middleware/rateLimit');
 
-router.post('/login', adminController.loginAdmin);
+router.post('/login', authLimiter, adminController.loginAdmin);
 router.get('/stats', verifyAdmin, adminController.getStats);
 router.post('/questions', verifyAdmin, adminController.addQuestion);
 router.get('/students', verifyAdmin, adminController.getStudents);
+router.get('/users', verifyAdmin, adminController.getUsers);
+router.delete('/users/:id', verifyAdmin, adminController.deleteUser);
 router.get('/results', verifyAdmin, adminController.getResults);
+router.put('/profile', verifyAdmin, adminController.updateProfile);
+router.put('/password', verifyAdmin, adminController.changePassword);
 
 module.exports = router;
