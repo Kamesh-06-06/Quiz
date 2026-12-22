@@ -14,6 +14,8 @@ export default function RoomManagement() {
   const [roomModalOpen, setRoomModalOpen] = useState(false);
   const [roomForm, setRoomForm] = useState({
     exam_id: '',
+    new_exam_title: '',
+    duration_minutes: 30,
     name: '',
     max_capacity: 100,
     expires_at: '',
@@ -53,12 +55,19 @@ export default function RoomManagement() {
     try {
       await api.post('/rooms', {
         ...roomForm,
-        exam_id: Number(roomForm.exam_id),
+        exam_id: roomForm.exam_id ? Number(roomForm.exam_id) : null,
         max_capacity: Number(roomForm.max_capacity),
+        duration_minutes: Number(roomForm.duration_minutes) || 30,
         expires_at: roomForm.expires_at || null,
       });
       setRoomModalOpen(false);
-      setRoomForm((prev) => ({ ...prev, name: '', custom_code: '', expires_at: '' }));
+      setRoomForm((prev) => ({
+        ...prev,
+        new_exam_title: '',
+        name: '',
+        custom_code: '',
+        expires_at: '',
+      }));
       await loadData();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to create room.');
@@ -224,8 +233,7 @@ export default function RoomManagement() {
         <button
           type="button"
           onClick={() => setRoomModalOpen(true)}
-          disabled={exams.length === 0}
-          className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500 disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           <span>Create Room</span>
@@ -270,11 +278,11 @@ export default function RoomManagement() {
             </label>
             <select
               id="room-exam"
-              required
               value={roomForm.exam_id}
               onChange={(e) => setRoomForm({ ...roomForm, exam_id: e.target.value })}
               className="h-10 w-full rounded-xl border border-white/10 bg-[#090B16] px-3 text-sm text-slate-100"
             >
+              <option value="">+ Create new examination inline</option>
               {exams.map((ex) => (
                 <option key={ex.id} value={ex.id}>
                   {ex.title}
@@ -282,6 +290,39 @@ export default function RoomManagement() {
               ))}
             </select>
           </div>
+
+          {!roomForm.exam_id && (
+            <div className="grid grid-cols-1 gap-4 rounded-xl border border-violet-500/20 bg-[#090B16]/60 p-3 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <label htmlFor="new-ex-title" className="mb-1 block text-xs font-medium text-slate-300">
+                  New Examination Title
+                </label>
+                <input
+                  id="new-ex-title"
+                  type="text"
+                  required
+                  value={roomForm.new_exam_title}
+                  onChange={(e) => setRoomForm({ ...roomForm, new_exam_title: e.target.value })}
+                  placeholder="e.g. Midterm Assessment…"
+                  className="h-10 w-full rounded-xl border border-white/10 bg-[#090B16] px-3 text-sm text-slate-100"
+                />
+              </div>
+              <div>
+                <label htmlFor="new-ex-dur" className="mb-1 block text-xs font-medium text-slate-300">
+                  Duration (mins)
+                </label>
+                <input
+                  id="new-ex-dur"
+                  type="number"
+                  min={1}
+                  required
+                  value={roomForm.duration_minutes}
+                  onChange={(e) => setRoomForm({ ...roomForm, duration_minutes: e.target.value })}
+                  className="h-10 w-full rounded-xl border border-white/10 bg-[#090B16] px-3 text-sm text-slate-100 tabular-nums"
+                />
+              </div>
+            </div>
+          )}
 
           <div>
             <label htmlFor="room-name" className="mb-1 block text-xs font-medium text-slate-300">

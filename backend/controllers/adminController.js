@@ -287,3 +287,119 @@ exports.createAdmin = async (req, res) => {
     res.status(500).json({ message: 'Failed to create administrator account.' });
   }
 };
+
+exports.registerAdmin = async (req, res) => {
+  try {
+    const name = (req.body.name || '').trim() || null;
+    const username = (req.body.username || '').trim();
+    const email = (req.body.email || '').trim().toLowerCase() || null;
+    const password = req.body.password || '';
+    const inviteCode = (req.body.inviteCode || '').trim();
+
+    if (!username && !email) {
+      return res.status(400).json({ message: 'Username or email is required.' });
+    }
+    if (!password || password.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters.' });
+    }
+
+    const [[countRow]] = await db.query('SELECT COUNT(*) AS total FROM admins');
+    const isFirstAdmin = (countRow?.total || 0) === 0;
+    const configuredCode = process.env.ADMIN_INVITE_CODE || '';
+
+    if (!isFirstAdmin && (!configuredCode || inviteCode !== configuredCode)) {
+      return res.status(403).json({
+        message: 'Admin registration requires a valid invite code or an existing admin to create your account in Settings.',
+      });
+    }
+
+    const finalUsername = username || email;
+    const [existing] = await db.query(
+      'SELECT id FROM admins WHERE username = ? OR (email IS NOT NULL AND email = ?) LIMIT 1',
+      [finalUsername, email]
+    );
+    if (existing.length > 0) {
+      return res.status(409).json({ message: 'An admin with that username or email already exists.' });
+    }
+
+    const hash = await bcrypt.hash(password, 10);
+    const [result] = await db.query(
+      "INSERT INTO admins (username, email, name, password, role) VALUES (?, ?, ?, ?, 'admin')",
+      [finalUsername, email, name || finalUsername, hash]
+    );
+
+    const token = jwt.sign(
+      { id: result.insertId, role: 'admin', username: finalUsername, email },
+      process.env.JWT_SECRET,
+      { expiresIn: '12h' }
+    );
+
+    res.status(201).json({
+      token,
+      admin: { id: result.insertId, username: finalUsername, email, name: name || finalUsername, role: 'admin' },
+    });
+  } catch (error) {
+    console.error('registerAdmin error:', error);
+    res.status(500).json({ message: 'Failed to register administrator account.' });
+  }
+};
+
+exports.createUser = async (req, res) => {
+  const connection = await db.getConnection();
+  try {
+    const name = (req.body.name || '').trim();
+    const email = (req.body.email || '').trim() || null;
+    const institution = (req.body.institution || '').trim() || null;
+    const roomId = req.body.room_id ? Number(req.body.room_id) : null;
+
+    if (!name || name.length < 2) {
+      return res.status(400).json({ message: 'Candidate name is required (min 2 characters).' });
+    }
+
+    await connection.beginTransaction();
+
+    const [userRes] = await connection.query(
+      'INSERT INTO users (name, email, institution) VALUES (?, ?, ?)',
+      [name, email, institution]
+    );
+
+    if (roomId) {
+      const [roomRows] = await connection.query(
+        'SELECT id, max_capacity FROM exam_rooms WHERE id = ? LIMIT 1',
+        [roomId]
+      );
+      if (roomRows.length === 0) {
+        await connection.rollback();
+        return res.status(404).json({ message: 'Selected room not found.' });
+      }
+      const [[countRow]] = await connection.query(
+        'SELECT COUNT(*) AS total FROM room_users WHERE room_id = ?',
+        [roomId]
+      );
+      if ((countRow?.total || 0) >= roomRows[0].max_capacity) {
+        await connection.rollback();
+        return res.status(403).json({ message: 'Selected room has reached maximum capacity.' });
+      }
+      await connection.query(
+        'INSERT INTO room_users (room_id, user_id) VALUES (?, ?)',
+        [roomId, userRes.insertId]
+      );
+    }
+
+    await connection.commit();
+    res.status(201).json({
+      id: userRes.insertId,
+      name,
+      email,
+      institution,
+      room_id: roomId,
+      message: 'Candidate account created.',
+    });
+  } catch (error) {
+    await connection.rollback();
+    console.error('createUser error:', error);
+    res.status(500).json({ message: 'Failed to create candidate account.' });
+  } finally {
+    connection.release();
+  }
+};

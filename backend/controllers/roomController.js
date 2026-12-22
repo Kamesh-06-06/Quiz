@@ -57,6 +57,8 @@ exports.createRoom = async (req, res) => {
   try {
     const {
       exam_id,
+      new_exam_title = '',
+      duration_minutes = 30,
       name,
       max_capacity = 100,
       is_active = true,
@@ -65,8 +67,11 @@ exports.createRoom = async (req, res) => {
       custom_code = '',
     } = req.body;
 
-    if (!exam_id || !name || !name.trim()) {
-      return res.status(400).json({ message: 'Exam and room name are required.' });
+    if (!name || !name.trim()) {
+      return res.status(400).json({ message: 'Room name is required.' });
+    }
+    if (!exam_id && !new_exam_title.trim()) {
+      return res.status(400).json({ message: 'Select an examination or enter a new examination title.' });
     }
 
     const capacity = Number(max_capacity);
@@ -76,16 +81,26 @@ exports.createRoom = async (req, res) => {
 
     await connection.beginTransaction();
 
-    const [examRows] = await connection.query('SELECT id FROM exams WHERE id = ?', [Number(exam_id)]);
-    if (examRows.length === 0) {
-      await connection.rollback();
-      return res.status(404).json({ message: 'Selected examination does not exist.' });
+    let resolvedExamId = exam_id ? Number(exam_id) : null;
+    if (!resolvedExamId) {
+      const [newExamRes] = await connection.query(
+        `INSERT INTO exams (title, duration_minutes, passing_percentage, status, created_by)
+         VALUES (?, ?, 40, 'active', ?)`,
+        [new_exam_title.trim(), Number(duration_minutes) || 30, req.user?.id || null]
+      );
+      resolvedExamId = newExamRes.insertId;
+    } else {
+      const [examRows] = await connection.query('SELECT id FROM exams WHERE id = ?', [resolvedExamId]);
+      if (examRows.length === 0) {
+        await connection.rollback();
+        return res.status(404).json({ message: 'Selected examination does not exist.' });
+      }
     }
 
     const normalizedExpiry = toMysqlDatetime(expires_at);
     const [roomRes] = await connection.query(
       'INSERT INTO exam_rooms (exam_id, name, max_capacity, is_active, expires_at) VALUES (?, ?, ?, ?, ?)',
-      [Number(exam_id), name.trim(), capacity, is_active ? 1 : 0, normalizedExpiry]
+      [resolvedExamId, name.trim(), capacity, is_active ? 1 : 0, normalizedExpiry]
     );
     const roomId = roomRes.insertId;
 
@@ -102,7 +117,7 @@ exports.createRoom = async (req, res) => {
     await connection.commit();
     res.status(201).json({
       id: roomId,
-      exam_id: Number(exam_id),
+      exam_id: resolvedExamId,
       name: name.trim(),
       max_capacity: capacity,
       is_active: is_active ? 1 : 0,
