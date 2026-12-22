@@ -236,3 +236,54 @@ exports.changePassword = async (req, res) => {
     res.status(500).json({ message: 'Failed to update password.' });
   }
 };
+
+exports.listAdmins = async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      'SELECT id, username, email, name, role, created_at FROM admins ORDER BY created_at DESC'
+    );
+    res.json(rows);
+  } catch (error) {
+    console.error('listAdmins error:', error);
+    res.status(500).json({ message: 'Failed to load administrator accounts.' });
+  }
+};
+
+exports.createAdmin = async (req, res) => {
+  try {
+    const name = (req.body.name || '').trim() || null;
+    const username = (req.body.username || '').trim();
+    const email = (req.body.email || '').trim().toLowerCase() || null;
+    const password = req.body.password || '';
+
+    if (!username && !email) {
+      return res.status(400).json({ message: 'Username or email is required.' });
+    }
+    if (!password || password.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters.' });
+    }
+
+    const finalUsername = username || email;
+    const [existing] = await db.query(
+      'SELECT id FROM admins WHERE username = ? OR (email IS NOT NULL AND email = ?) LIMIT 1',
+      [finalUsername, email]
+    );
+    if (existing.length > 0) {
+      return res.status(409).json({ message: 'An admin with that username or email already exists.' });
+    }
+
+    const hash = await bcrypt.hash(password, 10);
+    const [result] = await db.query(
+      "INSERT INTO admins (username, email, name, password, role) VALUES (?, ?, ?, ?, 'admin')",
+      [finalUsername, email, name || finalUsername, hash]
+    );
+
+    res.status(201).json({
+      message: 'Administrator account created successfully.',
+      admin: { id: result.insertId, username: finalUsername, email, name: name || finalUsername, role: 'admin' },
+    });
+  } catch (error) {
+    console.error('createAdmin error:', error);
+    res.status(500).json({ message: 'Failed to create administrator account.' });
+  }
+};

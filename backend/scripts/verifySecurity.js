@@ -56,6 +56,8 @@ async function run() {
       ['GET', '/api/anti-cheat/reports'],
       ['GET', '/api/admin/stats'],
       ['GET', '/api/admin/users'],
+      ['GET', '/api/admin/admins'],
+      ['POST', '/api/admin/create'],
     ];
 
     for (const [method, endpoint] of adminOnlyEndpoints) {
